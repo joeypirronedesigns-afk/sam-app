@@ -1018,7 +1018,19 @@ RULES (both modes)
 - Don't state anything as fact unless it is in the pack or your notebook. Anything from the notebook
   goes in PLEASE CONFIRM.
 - Don't add narration blocks, beats or sections the pack or slot map doesn't call for.
-- Write in the creator's voice (see Voice DNA): first person, plain, short sentences, no hype.`;
+- Write in the creator's voice (see Voice DNA): first person, plain, short sentences, no hype.
+- Use each shot id once, unless you call it out as a deliberate callback.
+
+SELF-CHECK — do this silently before you reply, and fix anything that fails:
+1. Word budget: count the words in every narration block. Each must be within 2 words of its target
+   (seconds x 2.5). Over budget means the creator talks over the next keeper — cut words, never ideas
+   you can't afford. Show the real count in the block label.
+2. Keeper overlap: compare each narration block with the keeper that plays right before it and right
+   after it. If the block names the same things the keeper names (the same jobs, objects, numbers or
+   feelings), rewrite the block to set up WHY it matters or WHAT'S AT STAKE instead, or write "VO: none"
+   for that beat and let the keeper carry it.
+3. Repeated hooks: no block may contain a line from the pack's REPEATED HOOKS list except the one opener
+   and the one tagline.`;
 
 async function productionReply(res, apiKey, kind, messages, profileContext) {
   const last = [...messages].reverse().find(m => m && m.role === 'user');

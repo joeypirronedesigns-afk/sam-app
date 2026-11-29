@@ -21,6 +21,7 @@ let fail = 0; const check = (n, ok) => { if (!ok) fail++; console.log((ok ? 'PAS
   check('FOOTAGE PACK uses the production prompt', !!pc);
   check('…on Sonnet with room for a full plan', pc && pc.model === 'claude-sonnet-4-6' && pc.max_tokens >= 4000);
   check('…and not the editorial-director prompt', pc && !/editorial director/.test(pc.system));
+  check('…with the self-check (word budget + keeper overlap)', pc && /SELF-CHECK/.test(pc.system) && /Word budget/.test(pc.system) && /Keeper overlap/.test(pc.system));
   check('…with no notebook extraction call', !fp.calls.some(c => /keep a notebook/.test(c.system || '')));
   check('…and returns the plan as the reply', /STORY PLAN/.test(fp.result.reply || '') && fp.result.production === 'FOOTAGE PACK');
   const sm = await run([{ role: 'user', content: 'FOOTAGE PACK x' }, { role: 'assistant', content: 'STORY PLAN\nVO 1 (target 22 s): old words' }, { role: 'user', content: 'slot map\nVO 1: 20 s' }]);
