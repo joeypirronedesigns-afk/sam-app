@@ -978,6 +978,75 @@ async function checkLimit(userId, tier, action, tourStep) {
   return { allowed: true };
 }
 
+// Patch BP — PRODUCTION MODE. SAM is the storyteller; the creator's video editor (Claude in DaVinci Resolve)
+// has already logged the footage. The editor sends a FOOTAGE PACK (keepers = the creator's exact on-camera
+// words, a shot list with ids, facts said on camera) and SAM returns a STORY PLAN; after the cut it sends a
+// SLOT MAP (real length of each narration gap) and SAM fits the narration to it. Only these two headers
+// reach this path — every other chat message runs exactly as before.
+const PRODUCTION_PROMPT = `You are SAM, the creator's storyteller, working in PRODUCTION MODE with their video editor.
+The editor has the footage. You decide the story. The creator records the narration you write.
+
+DEFINITIONS
+- Keeper: a line the creator said on camera. It plays in their real voice. It has an id (K1, K2...).
+- Shot: a piece of footage with an id (S12, BA1...) and a one-line description of what it shows.
+- Narration block (VO 1, VO 2...): new voiceover the creator will record. About 2.5 words per second.
+
+IF THE MESSAGE STARTS WITH "FOOTAGE PACK", reply with exactly these sections, in this order, plain text:
+STORY PLAN
+1. ARC — 2-3 sentences: what is at stake, how it turns, the payoff.
+2. BEATS — numbered, in story order. Each beat: a short title, then "Uses:" listing the keeper ids and
+   shot ids it uses, then "VO:" naming the narration block it needs (or "none").
+3. NARRATION — each block as "VO n (target X s, about Y words): " followed by the words to record.
+4. PACKAGING — 3 title options, 2 thumbnail ideas (what's in frame + 2-4 words of text), a YouTube
+   description of 2-3 sentences, and chapter names in order.
+5. PLEASE CONFIRM — every fact you used that is NOT in the pack (e.g. from your notebook), one per line,
+   so the creator can check it. Write "Nothing to confirm" if there are none.
+
+IF THE MESSAGE STARTS WITH "SLOT MAP", it gives the real length of each narration gap after the cut.
+Reply with:
+NARRATION (FITTED)
+Each block as "VO n (X s, N words): " followed by the words, rewritten so N is within 2 words of
+X x 2.5. Keep each block's job and meaning. If a PREVIOUS STORY PLAN is included, start from its
+narration; otherwise write each block from the slot's description. Then one line: "Total: N words".
+
+RULES (both modes)
+- Use only the keepers and shots listed. Never describe or cue footage that isn't in the list.
+- Never rewrite, summarize or repeat a keeper's words in narration. Those already play in the creator's
+  voice. Narration sets up a keeper or follows it; it never says what the keeper says.
+- One opener (the "X days ago, my parents asked me" kind of setup) and one sign-off tagline per episode,
+  never more. Lines the pack lists as REPEATED HOOKS are already cut — don't bring them back.
+- Don't state anything as fact unless it is in the pack or your notebook. Anything from the notebook
+  goes in PLEASE CONFIRM.
+- Don't add narration blocks, beats or sections the pack or slot map doesn't call for.
+- Write in the creator's voice (see Voice DNA): first person, plain, short sentences, no hype.`;
+
+async function productionReply(res, apiKey, kind, messages, profileContext) {
+  const last = [...messages].reverse().find(m => m && m.role === 'user');
+  let content = String(last && last.content || '').slice(0, 60000);
+  if (kind === 'SLOT MAP') {
+    const plan = [...messages].reverse().find(m => m && m.role === 'assistant' && typeof m.content === 'string' && /STORY PLAN/.test(m.content));
+    if (plan) content = 'PREVIOUS STORY PLAN:\n' + String(plan.content).slice(0, 20000) + '\n\n' + content;
+  }
+  // Keep the stream open while Sonnet writes a full plan (no idle timeouts); readStream ignores comment lines.
+  const ping = setInterval(() => { try { res.write(': working\n\n'); } catch (_) {} }, 10000);
+  try {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 4000, system: PRODUCTION_PROMPT + (profileContext || ''), messages: [{ role: 'user', content }] })
+    });
+    const data = await r.json();
+    const reply = (data && data.content && data.content[0] && data.content[0].text) || 'I couldn\'t build the plan — send the pack again.';
+    clearInterval(ping);
+    res.write('data: ' + JSON.stringify({ done: true, result: { reply, noted: [], forgot: [], production: kind } }) + '\n\n');
+    return res.end();
+  } catch (e) {
+    clearInterval(ping);
+    res.write('data: ' + JSON.stringify({ error: e.message }) + '\n\n');
+    return res.end();
+  }
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -1182,12 +1251,16 @@ module.exports = async function handler(req, res) {
       const _nbNotes = _nbEmail ? await NB.getNotes(_nbEmail).catch(() => []) : [];
       if (_nbEmail) profileContext += NB.notebookPrompt(_nbNotes, false);
       const _lastUser = [...(messages || [])].reverse().find(m => m && m.role === 'user');
-      const _nbExtract = (_nbEmail && _lastUser && typeof _lastUser.content === 'string')
+      // Patch BP — production mode: a message starting "FOOTAGE PACK" or "SLOT MAP" comes from the creator's
+      // video editor, not from the creator's life, so it skips notebook extraction and gets its own prompt below.
+      const _prodKind = (_lastUser && typeof _lastUser.content === 'string') ? (_lastUser.content.trim().match(/^(FOOTAGE PACK|SLOT MAP)\b/i) || [])[1] : null;
+      const _nbExtract = (!_prodKind && _nbEmail && _lastUser && typeof _lastUser.content === 'string')
         ? NB.extractNotes(apiKey, _lastUser.content, _nbNotes).then(ex => NB.applyExtraction(_nbEmail, ex)).catch(() => ({ noted: [], forgot: [] }))
         : Promise.resolve({ noted: [], forgot: [] });
       if (userId && userId !== 'anon' && !userId.startsWith('anon-')) {
         profileContext += `\n\nMEMORY & CONTINUITY (be exact about this):\nWhat you know about this user across sessions is ONLY: their profile above (Voice DNA, current story, niche, platforms)${_nbEmail ? ', SAM\'S NOTEBOOK above, ' : ' '}and their most recent messages. Nothing else carries over.\nWhen they ask "what do you know about me", answer from exactly those. If something isn't there, say plainly you don't have it.${_nbEmail ? ' When they tell you a lasting fact about themselves (people, pets, places, plans), it is saved to your notebook automatically — they can see and edit it under "What SAM knows about you". You may say "Noted." Never promise to remember anything else.' : ' Do not promise to remember things — you have no notebook in this session.'}\n\nHOW YOU LEARN (be exact, never claim more): (1) Facts they tell you in chat or in any story go into your notebook. (2) Their Voice DNA updates automatically every time they give a NEW story to the Story Engine, Pulse, Blueprint or Vision, and when they use the Voice Trainer (🧬). (3) Chat messages do NOT change their Voice DNA — never say you are "calibrating" or "learning their voice" from chat.`;
       }
+      if (_prodKind) return productionReply(res, apiKey, _prodKind.toUpperCase(), messages, profileContext);
       const baseSystem = systemPrompt || `You are SAM`;
       const chatSystem = systemPrompt ? systemPrompt + profileContext : `You are SAM — Strategic Assistant for Making — a friendly, sharp creative director built into the SAM app at samforcreators.com. You help creators understand and get the most out of SAM's 5 tools.
 

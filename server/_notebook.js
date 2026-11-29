@@ -1,7 +1,7 @@
 // Patch AR — SAM's notebook: short facts the creator told SAM (people, pets, places, plans,
 // preferences). Stored per account in KV (`notebook:<email>`), visible and deletable in the app.
 // Filled two ways: the creator types a note, or SAM notes a fact they stated in chat.
-const MAX_NOTES = 120, MAX_LEN = 200;
+const MAX_NOTES = 120, MAX_LEN = 320; // Patch BP — was 200, which clipped long notes mid-word
 // Patch AT — every note has a kind, so the notebook can be shown grouped.
 const CATS = ['people', 'pets', 'home', 'work', 'background', 'goals', 'preferences', 'other'];
 const cleanCat = c => (CATS.includes(String(c || '').toLowerCase()) ? String(c).toLowerCase() : 'other');
@@ -15,6 +15,8 @@ function guessCat(t) {
   if (/\b(dog|dogs|cat|cats|puppy|pet|pets|doodle|goldendoodle|bernadoodle)\b/.test(t)) return 'pets';
   if (/\b(entrepreneur|founder|creator of|business owner|my job|i work)\b/.test(t)) return 'work';
   if (/\b(birthday|born|sicilian|italian|heritage|grew up|years old|self-taught|industry|raised|love working|hobby|hobbies)\b/.test(t)) return 'background';
+  // Patch BP — a project line that mentions family ("the cottage ... for his parents") is work, not people.
+  if (/\b(renovat\w*|cottage|sanctuary|project|series|install\w*|shower|bathroom|kitchen|microcrete|microcement|drywall|tile|furniture)\b/.test(t)) return 'work';
   if (/\b(wife|husband|partner|brother|sister|mom|mother|dad|father|parents|son|daughter|kids?|friend|family|name is)\b/.test(t)) return 'people';
   if (/\b(live|lives|living|moving|move|moved|relocat\w*|home|house|property|acre\w*|town|city|florida|maryland)\b/.test(t)) return 'home';
   if (/\b(grew up|self-taught|years old|age|born|background|used to|previously)\b/.test(t)) return 'background';
@@ -24,7 +26,39 @@ function guessCat(t) {
   return 'other';
 }
 const keyFor = email => 'notebook:' + String(email || '').trim().toLowerCase();
-const cleanText = t => String(t || '').replace(/\s+/g, ' ').trim().slice(0, MAX_LEN);
+// Patch BP — trim long notes at a word boundary with an ellipsis instead of cutting mid-word.
+const cleanText = t => {
+  const x = String(t || '').replace(/\s+/g, ' ').trim();
+  if (x.length <= MAX_LEN) return x;
+  const cut = x.slice(0, MAX_LEN - 1), sp = cut.lastIndexOf(' ');
+  return (sp > MAX_LEN * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,;:—-]+$/, '') + '…';
+};
+// Patch BP — near-duplicate check. "Parents' primary residence is in Florida." and "Creator's parents'
+// primary residence is in Florida." are the same fact; exact matching let both in.
+const STOP = new Set(('a an the and or but of to in on at for with from by as is are was were be been being it its this that ' +
+  'he his him she her they their them i my me we our you your creator creators s has have had will would ' +
+  'who which into about').split(' '));
+const stem = w => (w.length > 4 ? w.replace(/(ing|ed|es|s)$/, '') : w);
+const tokens = t => new Set(String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').split(' ').filter(w => w && !STOP.has(w)).map(stem));
+function sameFact(a, b) {
+  const A = tokens(a), B = tokens(b);
+  if (!A.size || !B.size) return false;
+  let inter = 0; for (const w of A) if (B.has(w)) inter++;
+  return inter / (A.size + B.size - inter) >= 0.75;
+}
+// Collapse near-duplicates. Keeps the creator's own note over one SAM extracted; otherwise the first,
+// upgraded to the longer wording when the later one says more.
+function dedupeNotes(notes) {
+  const out = [];
+  for (const n of notes) {
+    const i = out.findIndex(m => sameFact(m.text, n.text));
+    if (i === -1) { out.push(n); continue; }
+    const m = out[i];
+    if (n.src === 'you' && m.src !== 'you') out[i] = n;
+    else if (m.src !== 'you' && n.text.length > m.text.length) out[i] = Object.assign({}, m, { text: n.text });
+  }
+  return out;
+}
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 async function getNotes(email) {
@@ -32,7 +66,11 @@ async function getNotes(email) {
   const kv = await getKV(); if (!kv) return [];
   let v = await kv.get(keyFor(email)).catch(() => null);
   if (typeof v === 'string') { try { v = JSON.parse(v); } catch (_) { v = null; } }
-  return Array.isArray(v) ? v.filter(n => n && n.id && n.text).map(n => ((n.cat && n.cat !== 'other') ? n : Object.assign({}, n, { cat: guessCat(n.text) }))) : [];
+  if (!Array.isArray(v)) return [];
+  const all = v.filter(n => n && n.id && n.text);
+  const kept = dedupeNotes(all); // Patch BP — clears duplicates saved before the near-match check existed
+  if (kept.length !== all.length) await kv.set(keyFor(email), JSON.stringify(kept.slice(-MAX_NOTES))).catch(() => {});
+  return kept.map(n => ((n.cat && n.cat !== 'other') ? n : Object.assign({}, n, { cat: guessCat(n.text) })));
 }
 async function saveNotes(email, notes) {
   const kv = await getKV(); if (!kv || !email) return false;
@@ -43,7 +81,7 @@ async function addNote(email, text, src, cat) {
   const t = cleanText(text); if (!t) return null;
   const notes = await getNotes(email);
   const norm = x => x.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  if (notes.some(n => norm(n.text) === norm(t))) return null;
+  if (notes.some(n => norm(n.text) === norm(t) || sameFact(n.text, t))) return null;
   const note = { id: newId(), text: t, cat: cleanCat(cat), src: ['chat', 'story'].includes(src) ? src : 'you', at: new Date().toISOString() };
   notes.push(note); await saveNotes(email, notes);
   return note;
@@ -73,7 +111,8 @@ async function extractNotes(apiKey, userText, notes, kind) {
   const existing = (notes || []).map(n => `${n.id}: ${n.text}`).join('\n') || '(empty)';
   const system = `You keep a notebook of durable facts a content creator states about themselves and their life, so their AI content strategist knows them over time.
 Return ONLY JSON: {"add":[{"text":"fact","cat":"people|pets|home|work|background|goals|preferences|other"}, ...],"forget":["id", ...]}
-${story ? 'This is a STORY the creator wrote for a video (plus any answers they gave). Do NOT note what happens in the story itself (today\'s task, a scene, a feeling) — only lasting facts about the creator\'s life it reveals (who their people are, where they live, what they\'re building, when a project started, their background, their plans).\n' : ''}ADD only facts the creator plainly STATED in this ${story ? 'story' : 'message'} that will still be true in a month: people and their names/relationships, pets, where they live or are moving, their projects, background, goals, preferences for how they want help. Write each as one short third-person line ("Wife's name is Amanda."). Skip anything already in the notebook, questions, guesses, opinions about the AI, one-off tasks, and anything sensitive (health, money amounts, passwords, account numbers). If they say "remember X", add X.
+${story ? 'This is a STORY the creator wrote for a video (plus any answers they gave). Do NOT note what happens in the story itself (today\'s task, a scene, a feeling) — only lasting facts about the creator\'s life it reveals (who their people are, where they live, what they\'re building, when a project started, their background, their plans).\n' : ''}ADD only facts the creator plainly STATED in this ${story ? 'story' : 'message'} that will still be true in a month: people and their names/relationships, pets, where they live or are moving, their projects, background, goals, preferences for how they want help. Write each as one short third-person line ("Wife's name is Amanda."), under 160 characters — split a long list into separate lines. Don't add a line that says the same thing as a notebook line in different words; if the creator corrected or updated a fact, put the old line's id in "forget" and add the new line.
+CATEGORIES: people = family, friends, people they work with. pets = animals. home = where they live, places, moves. work = their projects, business, channel, series, renovation details and progress. background = their history, upbringing, skills, beliefs, sayings that guide them. goals = plans, deadlines, what they want to happen. preferences = ONLY how they want SAM to help them (tone, length, format, what to avoid). Lessons from a project are work; beliefs are background. Skip anything already in the notebook, questions, guesses, opinions about the AI, one-off tasks, and anything sensitive (health, money amounts, passwords, account numbers). If they say "remember X", add X.
 FORGET: ids of notebook lines the creator says are wrong, outdated, or asks to forget.
 Most messages have nothing to add: return {"add":[],"forget":[]}.
 NOTEBOOK:
@@ -110,7 +149,7 @@ async function applyExtraction(email, ex, src) {
   const norm = x => x.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   for (const a of ex.add) {
     const t = typeof a === 'string' ? a : a.text, cat = typeof a === 'string' ? 'other' : a.cat;
-    if (!t || notes.some(n => norm(n.text) === norm(t))) continue;
+    if (!t || notes.some(n => norm(n.text) === norm(t) || sameFact(n.text, t))) continue;
     notes.push({ id: newId(), text: t, cat: cleanCat(cat), src: src === 'story' ? 'story' : 'chat', at: new Date().toISOString() });
     out.noted.push(t);
   }
@@ -118,4 +157,4 @@ async function applyExtraction(email, ex, src) {
   return out;
 }
 
-module.exports = { CATS, getNotes, addNote, deleteNote, notebookPrompt, extractNotes, applyExtraction };
+module.exports = { CATS, getNotes, addNote, deleteNote, notebookPrompt, extractNotes, applyExtraction, sameFact, dedupeNotes, guessCat, cleanText }; // Patch BP — last four exported for tests

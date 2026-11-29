@@ -8020,7 +8020,7 @@ textarea.lab-textarea,
      Commit 1: tokens + layout regions. No tile wiring.
      Remove body.quiet-studio-shell to restore legacy.
 ════════════════════════════════════════════════════ -->
-<div data-qs-shell="true" data-qs-version="v9.119.07" data-qs-descriptor="Patch AK - a fresh story is never refilled with the previous one." data-qs-primitives="v9.9" data-qs-dashboard="v9.18">
+<div data-qs-shell="true" data-qs-version="v9.119.08" data-qs-descriptor="Patch AK - a fresh story is never refilled with the previous one." data-qs-primitives="v9.9" data-qs-dashboard="v9.18">
   <aside class="qs-rail" aria-label="Quiet Studio navigation">
 
 <!-- Rail header — SAM mark + brand stack -->
@@ -12912,9 +12912,12 @@ async function sendPersistentMessage() {
 
   // ── In dev/marketing mode — skip intent detection, go straight to API ──
   const isMarketingMode = localStorage.getItem('sam_dev') === 'true';
+  // Patch BP — production mode: a FOOTAGE PACK / SLOT MAP from the video editor goes straight to SAM's
+  // production prompt on the server. Never route it to a tool or the ideas-bank check.
+  const isProduction = /^\s*(FOOTAGE PACK|SLOT MAP)\b/i.test(text);
 
   // ── Check ideas bank for similarity first (non-dev only) ──
-  if (!isMarketingMode) {
+  if (!isMarketingMode && !isProduction) {
     const similar = checkIdeaSimilarity(text);
     if (similar) {
       const simMsg = "Hold up — you saved something similar on " + similar.date + ": \"" + similar.preview + "...\" Want to build on that instead, or keep going with this new angle?";
@@ -12926,7 +12929,7 @@ async function sendPersistentMessage() {
   }
 
   // ── Detect intent (non-dev only; skip when user is talking *about* tools) ──
-  const intent = (!isMarketingMode && !isDebugOrMeta(text)) ? detectSAMIntent(text) : null;
+  const intent = (!isMarketingMode && !isProduction && !isDebugOrMeta(text)) ? detectSAMIntent(text) : null;
 
   if (intent) {
     // Announce tool run
