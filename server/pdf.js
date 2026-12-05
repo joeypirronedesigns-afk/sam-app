@@ -739,6 +739,10 @@ function buildPlaybookHTML(pb, brand) {
   const _typeLabels = { mistake_lesson: 'Mistake → lesson', transformation: 'Transformation', demo_proof: 'Demo / proof',
     origin: 'Origin story', behind_the_scenes: 'Behind the scenes', moment_reflection: 'Small moment, big meaning' };
   const shapeLines = [];
+  // Patch BT — the 5-line story (Setup → Desire → Conflict → Change → Result) in the PDF too.
+  const _fl = pb.five_lines && typeof pb.five_lines === 'object' ? pb.five_lines : null;
+  const fiveLines = _fl ? [['Setup', 'setup'], ['Desire', 'desire'], ['Conflict', 'conflict'], ['Change', 'change'], ['Result', 'result']]
+    .filter(([, k]) => String(_fl[k] || '').trim()).map(([L, k]) => L + ': ' + String(_fl[k]).trim()) : [];
   if (_typeLabels[pb.story_type]) shapeLines.push('Type: ' + _typeLabels[pb.story_type]);
   if (pb.five_second_moment && !/^not found/i.test(pb.five_second_moment)) shapeLines.push('The moment: “' + pb.five_second_moment + '”');
   if (pb.diagnosis) {
@@ -748,6 +752,7 @@ function buildPlaybookHTML(pb, brand) {
         ${sLabel('Story Diagnosis')}
         <h2 class="section-title">${e(pb.diagnosis)}</h2>
         ${pb.diagnosis_why ? `<p class="body-copy">${e(pb.diagnosis_why)}</p>` : ''}
+        ${fiveLines.length ? `<div class="sp-16"></div>${card('Your Story in 5 Lines', fiveLines.join('\n'), null)}` : ''}
         ${shapeLines.length ? `<div class="sp-16"></div>${card('Story Shape', shapeLines.join('\n'), null)}` : ''}
         ${gapsList.length ? `<div class="sp-16"></div>${card('Make It Stronger', gapsList.map(g => '• ' + g).join('\n'), null)}` : ''}
       </div>

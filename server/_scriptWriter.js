@@ -231,7 +231,11 @@ Return ONLY JSON:
 // Patch BD — the close always runs: the creator's viewer line (with its own tag, e.g. "Keep showing up.")
 // first, then the "Next up" tease last (the sign-off is added after it).
 function orderCTA(text) {
-  const parts = (String(text || '').match(/[^.!?…]+(?:[.!?…]+|$)/g) || []).map(x => x.trim()).filter(Boolean);
+  const raw = (String(text || '').match(/[^.!?…]+(?:[.!?…]+|$)/g) || []).map(x => x.trim()).filter(Boolean);
+  // Patch BT — a ".." pause is not the end of a sentence. Splitting on it cut "So whatever you're building..
+  // little flaws and all, keep pushing forward." in two and moved a line into the middle of it (Ep 5 output).
+  const parts = [];
+  for (const x of raw) { if (parts.length && /[^.]\.\.$/.test(parts[parts.length - 1])) parts[parts.length - 1] += ' ' + x; else parts.push(x); }
   if (parts.length < 2) return String(text || '').trim();
   const next = parts.filter(x => /^next up\b/i.test(x));
   let rest = parts.filter(x => !/^next up\b/i.test(x));
@@ -239,7 +243,10 @@ function orderCTA(text) {
   const vi = rest.findIndex(isYou);
   if (vi > 0) {
     let ve = vi; while (ve + 1 < rest.length && isYou(rest[ve + 1])) ve++;   // the viewer line can span a ".." pause
-    const before = rest.slice(0, vi), tags = before.filter(x => x.split(/\s+/).length <= 5), keep = before.filter(x => x.split(/\s+/).length > 5);
+    // Patch BT — only short TAGLINES move after the viewer line ("Keep showing up."), never a short story line
+    // ("It'll be a house." was moved and broke the close).
+    const isTag = x => x.split(/\s+/).length <= 5 && /^(keep|stay|go|let's|lets|follow|subscribe|don't|never|always|see you|come|join|stick)\b/i.test(x);
+    const before = rest.slice(0, vi), tags = before.filter(isTag), keep = before.filter(x => !isTag(x));
     rest = keep.concat(rest.slice(vi, ve + 1), tags, rest.slice(ve + 1));
   }
   return rest.concat(next).join(' ').replace(/\s{2,}/g, ' ').trim();

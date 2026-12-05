@@ -498,3 +498,8 @@ Story → script → posted video → real results → back into the formula, pe
 - All three models failed on Joey's Ep 5 storyline, so the backup writer made a 3-minute script: Opus 5.5 and Sonnet 5.5 hit max_tokens (stop=max_tokens; the sheet copies long quotes from a long story), and Sonnet 4.6 ended normally but the JSON broke on a straight quote inside a string (Joey's quoted lines). 
 - Fixes: max_tokens 3500→7000 (short) and 9000→16000 (long); sheet quotes kept under 40 words; the prompt asks for curly quotes inside JSON strings; parseLooseJSON no longer turns curly quotes into straight ones (that broke valid replies) and now repairs stray inner straight quotes (fixInnerQuotes) before giving up.
 - Tests: tests/fivelines.test.js covers the quote repair. Run all five tests before every deploy.
+
+### Patch BT — v9.119.12 — from the Ep 5 long-form output (story-sheet writer worked, 10:33)
+- The close came out scrambled: "…it won't be studs. So whatever you're building.. It'll be a house. little flaws and all, keep pushing forward." orderCTA split sentences on the ".." pause and moved every short line (≤5 words) that sat before the viewer line to after it — including "It'll be a house.". Now a ".." pause never ends a sentence there, and only real taglines (Keep…, Stay…, Follow…, Subscribe…) move.
+- The 5-line story now prints in the PDF too ("Your Story in 5 Lines" card on the Story Diagnosis page).
+- Tests: tests/fivelines.test.js has the Ep 5 close.

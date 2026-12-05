@@ -24,4 +24,10 @@ let pj = null; try { pj = parseLooseJSON(bad); } catch (e) { console.log(e.messa
 t('inner straight quotes repaired', pj && pj.beats && /good enough/.test(pj.beats.turn) && /one sheet/.test(pj.beats.cta));
 let pc = null; try { pc = parseLooseJSON('{"hook":"x","beats":{"turn":"I said “wow” and left.",}}'); } catch (_) {}
 t('curly quotes left alone', pc && pc.beats.turn === 'I said “wow” and left.');
+// 5. Patch BT — the Ep 5 close stays in order.
+const { orderCTA } = require('../server/_scriptWriter.js');
+const ep5 = "The next time Mom walks through that door, it won't be studs. It'll be a house. So whatever you're building.. little flaws and all, keep pushing forward. Next up: primer goes on.";
+const o5 = orderCTA(ep5);
+t('Ep 5 close keeps "It\'ll be a house." next to the door line', /it won't be studs\. It'll be a house\. So whatever you're building\.\. little flaws and all, keep pushing forward\. Next up: primer goes on\.$/.test(o5));
+t('a real tagline still moves after the viewer line', orderCTA("Keep showing up. I can do mine, you can do yours. Next up: bathrooms.") === "I can do mine, you can do yours. Keep showing up. Next up: bathrooms.");
 console.log(fail ? '\n' + fail + ' FAILED' : '\nALL PASS'); process.exit(fail ? 1 : 0);
