@@ -1,0 +1,20 @@
+// Patch BR — 5-line method + notebook salvage. Run: node tests/fivelines.test.js (no API calls)
+const { selfCheck, applySheetScript } = require('../server/_scriptWriter.js');
+const NB = require('../server/_notebook.js');
+let fail = 0; const t = (name, ok) => { if (!ok) fail++; console.log((ok ? 'PASS ' : 'FAIL ') + name); };
+// 1. A cut-off extraction (the old 300-token cap) still keeps every complete note.
+const cut = '{"add":[{"text":"Brother Sal is a trained architect.","cat":"people"},{"text":"Made custom concrete shower steps for the cottage.","cat":"work"},{"text":"Mom plans to ret';
+const p = NB.parseNotes(cut);
+t('truncated JSON keeps the complete notes', p && p.add.length === 2 && p.add[0].text === 'Brother Sal is a trained architect.' && p.add[1].cat === 'work');
+t('clean JSON still parses', NB.parseNotes('{"add":[],"forget":["x"]}').forget[0] === 'x');
+t('garbage gives null', NB.parseNotes('sorry, nothing') === null);
+// 2. Plain words: a run-on sentence is flagged.
+const beats = { opening: '10 days left. Let me explain.', setup: 'I built showers for my parents.', risk: 'I wanted steps made just for them. 10 days left.', turn: 'No store had my size. So I made them.', payoff: 'Here they are. Smooth as glass.', cta: 'You can make yours too.' };
+t('short sentences pass', !selfCheck({ hook: '10 days left.', beats }, 'only 10 days left').some(x => /plain words/.test(x)));
+const long = { ...beats, turn: 'No store had the size I needed so I went back to what I already knew from making concrete countertops and built a reverse mold in the opening with melamine strips and silicone.' };
+t('run-on sentence flagged', selfCheck({ hook: '10 days left.', beats: long }, 'only 10 days left').some(x => /plain words/.test(x)));
+// 3. five_lines carried onto the playbook.
+const parsed = {};
+applySheetScript(parsed, { hook: '10 days left.', beats, sheet: {}, five_lines: { setup: 'i built showers for my parents.', desire: 'I wanted them handmade.', conflict: 'No store had my size.', change: 'So I made the steps.', result: 'Now they stand on my work.' } });
+t('five_lines on the playbook (capital I fixed)', parsed.five_lines && parsed.five_lines.setup === 'I built showers for my parents.' && parsed.five_lines.result);
+console.log(fail ? '\n' + fail + ' FAILED' : '\nALL PASS'); process.exit(fail ? 1 : 0);

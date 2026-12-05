@@ -81,6 +81,9 @@ function selfCheck(j, moment) {
     if (rep && !/^next up\b/i.test(rep)) { out.push('"' + rep + '" repeats an earlier beat. Say each thing once — replace it with something new from the story, or cut it.'); break; }
     ss.forEach(x => seen.push(cw(x)));
   }
+  // Patch BR — plain words: no sentence a 10-year-old would lose the thread of.
+  const longS = ['opening', 'setup', 'risk', 'turn', 'payoff', 'cta'].flatMap(k => _sents(String(b[k] || '').replace(/\(show:[^)]*\)/gi, ''))).find(x => x.split(/\s+/).length > 24);
+  if (longS) out.push('Too long for plain words: "' + longS + '". Split it into short sentences, one idea each.');
   if (!/\b(you|your|you're|you've|you'll)\b/i.test(String(b.cta || ''))) out.push('The CTA never speaks to the viewer. Use the creator\'s own line to the viewer.');
   return out;
 }
@@ -101,6 +104,17 @@ LONG-FORM (Patch BG): target 1,200–1,700 spoken words (about 8–12 minutes at
 - PAYOFF: a slower reveal of what is done, then the meaning, in their words.
 - CTA: the viewer turn, "Next up", and a subscribe line suited to YouTube.
 Add 3–6 chapter titles with rough timestamps in "chapters". If the creator's material can honestly fill only part of that length, write what is TRUE (shorter is fine) and list exactly what you need in "need_more" (e.g. "Walk me through the microcrete coats step by step") — never pad with invented events or feelings.` : ''}
+
+THE 5 LINES FIRST (Patch BR — Tim Runia's 5-line method). Before anything else, boil the story down to five plain sentences, built only from the creator's words:
+1. SETUP — where we are, and who it's for.
+2. DESIRE — what the creator wants to make happen.
+3. CONFLICT — what stands in the way: the problem, the struggle, what went wrong.
+4. CHANGE — what the creator decided or did about it (often "So I…").
+5. RESULT — what is true now, and what it means.
+Each line is ONE short sentence a 5th grader understands. If the story has nothing for a line, write "" — never invent it.
+The script grows out of these lines: SETUP → the Setup beat, DESIRE → the Risk beat (what they want and what's at stake), CONFLICT → the start of the Turn, CHANGE → the end of the Turn, RESULT → the Payoff. If a sentence in a beat doesn't serve its line, cut it.
+
+PLAIN WORDS (Patch BR): write the whole script so a 10-year-old can follow it. Short sentences, one idea each, everyday words. If a trade word matters (microcrete, release agent, joist), say what it is in a few plain words the first time, or use the simple word instead. Simple is not childish: keep the creator's energy, rhythm and voice.
 
 THE FORMULA (six beats):
 - OPENING (0–5s): the ANCHOR — a number or timeframe AND who it's for, in one line — then an OPEN LOOP (the creator's own phrase if they wrote one, e.g. "Let me explain."; otherwise "Let me explain.").
@@ -125,7 +139,8 @@ VOICE: write as the creator, in their rhythm.${voiceProfile ? ` Their Voice DNA:
 ${examples.length ? `\nTHE CREATOR'S BEST-PERFORMING SCRIPTS — study HOW they build a story (rhythm, length, how they open, how they turn to the viewer). Never copy their facts into this script:\n${examples.map((e, i) => `--- Example ${i + 1} ---\n${e.slice(0, 3000)}`).join('\n')}\n` : ''}
 ${lessons || ''}${notebook ? `BACKGROUND ABOUT THE CREATOR (context only — use a fact in the script only if the story itself mentions it, except the underdog background):\n${notebook}\n` : ''}
 Return ONLY JSON:
-{"sheet":{"anchor":"quote with the number/timeframe","person":"who it's for, quoted","loop":"their own loop phrase or \\"\\"","underdog":"quote","stakes":"quote","struggle":"quote or \\"\\"","proof":["short quote", "..."],"viewer":"their line to the viewer or \\"\\"","next_up":"quote or \\"\\""},
+{"five_lines":{"setup":"one plain sentence","desire":"…","conflict":"…","change":"…","result":"…"},
+"sheet":{"anchor":"quote with the number/timeframe","person":"who it's for, quoted","loop":"their own loop phrase or \\"\\"","underdog":"quote","stakes":"quote","struggle":"quote or \\"\\"","proof":["short quote", "..."],"viewer":"their line to the viewer or \\"\\"","next_up":"quote or \\"\\""},
 "hook":"the Opening's first line — number/timeframe + who it's for, under 18 words",
 "beats":{"opening":"...","setup":"...","risk":"...","turn":"...","payoff":"...","cta":"..."},
 "cards":{"setup":"≤12 words","risk":"≤12 words","turn":"≤12 words","payoff":"≤18 words","cta":"≤14 words"},
@@ -235,6 +250,9 @@ function applySheetScript(parsed, sc) {
     { step: 'Series thread', line: s.next_up || 'missing', from: q(s.next_up) }
   ];
   parsed.story_sheet = s;
+  // Patch BR — the story in 5 plain lines (Setup → Desire → Conflict → Change → Result), shown above the script.
+  const fl = sc.five_lines && typeof sc.five_lines === 'object' ? sc.five_lines : null;
+  if (fl) parsed.five_lines = ['setup', 'desire', 'conflict', 'change', 'result'].reduce((o, k) => { o[k] = capI(String(fl[k] || '').trim()).slice(0, 240); return o; }, {});
   // Patch BK — show the creator what SAM learned from their results and what she fixed on her own draft.
   parsed.lessons_applied = (Array.isArray(sc.lessons_applied) ? sc.lessons_applied : []).map(x => String(x || '').trim()).filter(Boolean).slice(0, 5);
   if (sc.self_check) parsed.self_check = sc.self_check;

@@ -102,6 +102,15 @@ function notebookPrompt(notes, forScripts) {
     : `\n\nSAM'S NOTEBOOK — facts this creator told you (they can see and edit this list in the app):\n${list}`;
 }
 
+// Patch BR — read the extractor's JSON, and if it was cut off, keep every complete note it got to.
+function parseNotes(raw) {
+  const m = String(raw || '').match(/\{[\s\S]*\}/);
+  if (m) { try { const j = JSON.parse(m[0]); if (j && typeof j === 'object') return j; } catch (_) {} }
+  const add = [], re = /\{\s*"text"\s*:\s*"((?:[^"\\]|\\.)*)"\s*(?:,\s*"cat"\s*:\s*"([a-z]+)"\s*)?\}/g;
+  let x; while ((x = re.exec(String(raw || '')))) { try { add.push({ text: JSON.parse('"' + x[1] + '"'), cat: x[2] || 'other' }); } catch (_) {} }
+  return add.length ? { add, forget: [] } : null;
+}
+
 // One cheap pass over the creator's latest chat message: what did they state that's worth keeping,
 // and did they ask SAM to forget something already in the notebook?
 async function extractNotes(apiKey, userText, notes, kind) {
@@ -121,20 +130,22 @@ ${existing}`;
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 300, system, messages: [{ role: 'user', content: text }] })
+      body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 1500, system, messages: [{ role: 'user', content: text }] })
     });
-    if (!r.ok) return { add: [], forget: [] };
+    // Patch BR — this used to fail silently. A story full of facts ran past the old 300-token cap, the JSON
+    // came back cut off, JSON.parse threw, and NOTHING was saved — so the notebook stopped growing.
+    if (!r.ok) { console.error('[notebook] extract API', r.status, (await r.text().catch(() => '')).slice(0, 200)); return { add: [], forget: [] }; }
     const d = await r.json();
     const raw = (d && d.content && d.content[0] && d.content[0].text) || '';
-    const m = raw.match(/\{[\s\S]*\}/); if (!m) return { add: [], forget: [] };
-    const j = JSON.parse(m[0]);
+    const j = parseNotes(raw);
+    if (!j) { console.error('[notebook] unreadable extraction', d && d.stop_reason, raw.slice(0, 200)); return { add: [], forget: [] }; }
     const ids = new Set((notes || []).map(n => n.id));
     return {
       add: (Array.isArray(j.add) ? j.add : []).map(a => (typeof a === 'string' ? { text: cleanText(a), cat: 'other' } : { text: cleanText(a && a.text), cat: cleanCat(a && a.cat) }))
-        .filter(a => a.text).slice(0, story ? 6 : 5),
+        .filter(a => a.text).slice(0, story ? 8 : 5),
       forget: story ? [] : (Array.isArray(j.forget) ? j.forget : []).map(String).filter(id => ids.has(id))
     };
-  } catch (_) { return { add: [], forget: [] }; }
+  } catch (e) { console.error('[notebook] extract failed', e && e.message); return { add: [], forget: [] }; }
 }
 
 // Apply an extraction; returns what changed so the chat can say "Noted: …".
@@ -157,4 +168,4 @@ async function applyExtraction(email, ex, src) {
   return out;
 }
 
-module.exports = { CATS, getNotes, addNote, deleteNote, notebookPrompt, extractNotes, applyExtraction, sameFact, dedupeNotes, guessCat, cleanText }; // Patch BP — last four exported for tests
+module.exports = { CATS, getNotes, addNote, deleteNote, notebookPrompt, extractNotes, applyExtraction, sameFact, dedupeNotes, guessCat, cleanText, parseNotes }; // Patch BP — last four exported for tests
