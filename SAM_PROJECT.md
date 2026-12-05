@@ -493,3 +493,8 @@ Story → script → posted video → real results → back into the formula, pe
 - Plain words: script and production narration written so a 10-year-old can follow (short sentences, one idea each, trade words explained once). Self-check flags any sentence over 24 words and fixes it in the revise turn.
 - Notebook stuck at 42 notes: the fact extractor had max_tokens 300. A story with several facts overflowed it, the JSON was cut off, JSON.parse threw, the catch returned nothing — so rich stories saved ZERO notes, silently. Now max_tokens 1500, up to 8 notes per story, parseNotes() salvages every complete note from a cut-off reply, and failures are logged ([notebook] …) instead of swallowed. Cap stays 120 notes.
 - Tests: tests/fivelines.test.js. Run all five tests before every deploy.
+
+### Patch BS — v9.119.11 — story-sheet writer failed on a full episode storyline (output: Ep 5)
+- All three models failed on Joey's Ep 5 storyline, so the backup writer made a 3-minute script: Opus 5.5 and Sonnet 5.5 hit max_tokens (stop=max_tokens; the sheet copies long quotes from a long story), and Sonnet 4.6 ended normally but the JSON broke on a straight quote inside a string (Joey's quoted lines). 
+- Fixes: max_tokens 3500→7000 (short) and 9000→16000 (long); sheet quotes kept under 40 words; the prompt asks for curly quotes inside JSON strings; parseLooseJSON no longer turns curly quotes into straight ones (that broke valid replies) and now repairs stray inner straight quotes (fixInnerQuotes) before giving up.
+- Tests: tests/fivelines.test.js covers the quote repair. Run all five tests before every deploy.

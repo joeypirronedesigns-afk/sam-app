@@ -17,4 +17,11 @@ t('run-on sentence flagged', selfCheck({ hook: '10 days left.', beats: long }, '
 const parsed = {};
 applySheetScript(parsed, { hook: '10 days left.', beats, sheet: {}, five_lines: { setup: 'i built showers for my parents.', desire: 'I wanted them handmade.', conflict: 'No store had my size.', change: 'So I made the steps.', result: 'Now they stand on my work.' } });
 t('five_lines on the playbook (capital I fixed)', parsed.five_lines && parsed.five_lines.setup === 'I built showers for my parents.' && parsed.five_lines.result);
+// 4. Patch BS — a reply with the creator's straight quotes inside a string still parses.
+const { parseLooseJSON } = require('../server/_scriptWriter.js');
+const bad = `{"hook":"Most people hire out the drywall.","beats":{"turn":"I roll it on. "That's good enough." Done.","cta":"Keep going, "one sheet at a time"."}}`;
+let pj = null; try { pj = parseLooseJSON(bad); } catch (e) { console.log(e.message); }
+t('inner straight quotes repaired', pj && pj.beats && /good enough/.test(pj.beats.turn) && /one sheet/.test(pj.beats.cta));
+let pc = null; try { pc = parseLooseJSON('{"hook":"x","beats":{"turn":"I said “wow” and left.",}}'); } catch (_) {}
+t('curly quotes left alone', pc && pc.beats.turn === 'I said “wow” and left.');
 console.log(fail ? '\n' + fail + ' FAILED' : '\nALL PASS'); process.exit(fail ? 1 : 0);

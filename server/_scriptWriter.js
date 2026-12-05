@@ -13,7 +13,28 @@ function parseLooseJSON(raw) {
   if (a < 0 || b <= a) throw new Error('no JSON object in reply');
   t = t.slice(a, b + 1);
   try { return JSON.parse(t); } catch (_) {}
-  return JSON.parse(t.replace(/,\s*([}\]])/g, '$1').replace(/[\u201c\u201d]/g, '"'));
+  // Patch BS — the old fallback turned curly quotes INSIDE strings into straight ones, which broke the JSON.
+  // Now: drop trailing commas, then escape any straight quote inside a string that isn't really its end
+  // (the creator's own quotes, e.g. "That's good enough.", copied into a beat).
+  const t2 = t.replace(/,\s*([}\]])/g, '$1');
+  try { return JSON.parse(t2); } catch (_) {}
+  return JSON.parse(fixInnerQuotes(t2));
+}
+function fixInnerQuotes(t) {
+  let out = '', inStr = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (c === '\\' && inStr) { out += c + (t[i + 1] || ''); i++; continue; }
+    if (c === '"') {
+      if (!inStr) { inStr = true; out += c; continue; }
+      let j = i + 1; while (j < t.length && /\s/.test(t[j])) j++;
+      if (j >= t.length || ',:}]'.includes(t[j])) { inStr = false; out += c; } else out += '\\"';
+      continue;
+    }
+    if (inStr && (c === '\n' || c === '\r')) { out += c === '\n' ? '\\n' : ''; continue; }
+    out += c;
+  }
+  return out;
 }
 
 const { patternPrompt, byId: PATTERN_BY_ID } = require('./_patterns'); // Patch BC
@@ -132,7 +153,8 @@ SAY EACH THING ONCE (Patch BB): never repeat a clause from an earlier beat. The 
 HOOK PATTERNS (Patch BC) — proven structures. Pick the ONE that best fits THIS story's real material and shape the hook (and the arc around it) with it. The anchor still has to land in the Opening: the number/timeframe and who it's for appear in the hook or the line right after it.
 ${patternPrompt()}
 
-STEP A — fill the STORY SHEET. Every quote must be copied WORD FOR WORD from STORY, ANSWERS or BACKGROUND below (you may trim, never reword). If a slot has nothing, use "".
+STEP A — fill the STORY SHEET. Every quote must be copied WORD FOR WORD from STORY, ANSWERS or BACKGROUND below (you may trim, never reword). If a slot has nothing, use "". Keep each sheet quote under 40 words (trim it, never reword it).
+JSON (Patch BS): inside any JSON string, write quotation marks as curly quotes “like this”, never straight double quotes.
 STEP B — write each beat ONLY from its slot (plus light connective words). You may tighten rhythm and fix grammar. You may NOT add facts, numbers, people, feelings, quotes, promises or events that aren't in the sheet.
 ${dayN ? `SERIES: this is Day ${dayN} of ${seriesName || 'the creator\'s series'}. If the story does not already state its own day count or timeframe, the Opening may start "Day ${dayN}." Never use a day count that conflicts with the creator's.` : ''}
 VOICE: write as the creator, in their rhythm.${voiceProfile ? ` Their Voice DNA:\n${String(voiceProfile).slice(0, 1500)}` : ''}
@@ -159,7 +181,7 @@ Return ONLY JSON:
       const r = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST', signal: ac.signal,
         headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model, max_tokens: LONG ? 9000 : 3500, system, messages })
+        body: JSON.stringify({ model, max_tokens: LONG ? 16000 : 7000, system, messages }) // Patch BS — was 9000/3500; a full episode storyline overflowed it on every model
       });
       if (!r.ok) return { err: `${model}: API ${r.status} ${(await r.text().catch(() => '')).slice(0, 160)}` };
       const d = await r.json();
@@ -266,4 +288,4 @@ function applySheetScript(parsed, sc) {
   return true;
 }
 
-module.exports = { capI, selfCheck, earlySents, UNDONE_RE, orderCTA, writeFormulaScript, applySheetScript, dayNumber, quoteIsReal, SCRIPT_MODEL };
+module.exports = { parseLooseJSON, capI, selfCheck, earlySents, UNDONE_RE, orderCTA, writeFormulaScript, applySheetScript, dayNumber, quoteIsReal, SCRIPT_MODEL };
