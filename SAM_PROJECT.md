@@ -503,3 +503,11 @@ Story → script → posted video → real results → back into the formula, pe
 - The close came out scrambled: "…it won't be studs. So whatever you're building.. It'll be a house. little flaws and all, keep pushing forward." orderCTA split sentences on the ".." pause and moved every short line (≤5 words) that sat before the viewer line to after it — including "It'll be a house.". Now a ".." pause never ends a sentence there, and only real taglines (Keep…, Stay…, Follow…, Subscribe…) move.
 - The 5-line story now prints in the PDF too ("Your Story in 5 Lines" card on the Story Diagnosis page).
 - Tests: tests/fivelines.test.js has the Ep 5 close.
+
+### Patch BU — v9.119.13 — no invented dates (Ep 5 output 4)
+- Output 4 said "August 22nd. Still mudding." The story only gave "August 20–25". Self-check now flags any "Month Day" in the script that isn't a date (or the start/end of a range) in the story, and the revise turn fixes it.
+
+### Patch BV — v9.119.14 — dates on screen, not in narration (Ep 5 feedback)
+- Script writer + production prompt: no date openers; plain time words; at most one real date for emotional weight; 2–4 chapters for long stories.
+- selfCheck flags more than one spoken date.
+- RESULT line now lands on a feeling (Tim Runia: the result always names how it felt). Creator's own feeling words only; if none given, SAM writes "(how did it feel?)" for the creator to fill in.

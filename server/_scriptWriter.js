@@ -105,6 +105,17 @@ function selfCheck(j, moment) {
   // Patch BR — plain words: no sentence a 10-year-old would lose the thread of.
   const longS = ['opening', 'setup', 'risk', 'turn', 'payoff', 'cta'].flatMap(k => _sents(String(b[k] || '').replace(/\(show:[^)]*\)/gi, ''))).find(x => x.split(/\s+/).length > 24);
   if (longS) out.push('Too long for plain words: "' + longS + '". Split it into short sentences, one idea each.');
+  // Patch BU — no invented dates. "August 22nd" when the story only says "August 20–25" (Ep 5 output 4).
+  const MON = '(january|february|march|april|may|june|july|august|september|october|november|december)';
+  const dates = (spoken.match(new RegExp('\\b' + MON + '\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b', 'gi')) || []);
+  const src = String(moment || '').toLowerCase();
+  const bad = dates.find(x => { const m = x.toLowerCase().match(new RegExp(MON + '\\s+(\\d{1,2})')); if (!m) return false;
+    const n = +m[2], re = new RegExp(m[1] + '\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s*(?:-|–|to)\\s*(\\d{1,2}))?', 'g'); let r;
+    while ((r = re.exec(src))) { const a = +r[1], z = r[2] ? +r[2] : a; if (n === a || n === z) return false; }
+    return true; });
+  // Patch BV — dates go on screen, not in narration: at most one spoken date.
+  if (dates.length > 1) out.push('Too many spoken dates (' + dates.length + '). Dates go on screen. Use plain time words ("A week later…", "A month in…") and keep at most one real date, where it matters most.');
+  if (bad) out.push('"' + bad + '" is not a date in the story. Use only dates the creator gave (for a range like "August 20–25", say "That week" or the range\'s first date).');
   if (!/\b(you|your|you're|you've|you'll)\b/i.test(String(b.cta || ''))) out.push('The CTA never speaks to the viewer. Use the creator\'s own line to the viewer.');
   return out;
 }
@@ -131,11 +142,13 @@ THE 5 LINES FIRST (Patch BR — Tim Runia's 5-line method). Before anything else
 2. DESIRE — what the creator wants to make happen.
 3. CONFLICT — what stands in the way: the problem, the struggle, what went wrong.
 4. CHANGE — what the creator decided or did about it (often "So I…").
-5. RESULT — what is true now, and what it means.
+5. RESULT — what is true now, and how it FEELS (Patch BV). In Tim Runia's stories the Result always lands on a feeling: "I feel…", "It felt like…", "for the first time I felt…". The feeling is what gives the story its weight. Use the creator's OWN feeling words from the story, notebook or voice (proud, relieved, scared, free, at peace, finally capable…). If the creator never said how it felt, write the result without a feeling and add "(how did it feel?)" at the end of the line so the creator fills it in — never invent a feeling.
 Each line is ONE short sentence a 5th grader understands. If the story has nothing for a line, write "" — never invent it.
-The script grows out of these lines: SETUP → the Setup beat, DESIRE → the Risk beat (what they want and what's at stake), CONFLICT → the start of the Turn, CHANGE → the end of the Turn, RESULT → the Payoff. If a sentence in a beat doesn't serve its line, cut it.
+The script grows out of these lines: SETUP → the Setup beat, DESIRE → the Risk beat (what they want and what's at stake), CONFLICT → the start of the Turn, CHANGE → the end of the Turn, RESULT → the Payoff, and the Payoff's ONE emotional line is the RESULT's feeling. If a sentence in a beat doesn't serve its line, cut it.
 
 PLAIN WORDS (Patch BR): write the whole script so a 10-year-old can follow it. Short sentences, one idea each, everyday words. If a trade word matters (microcrete, release agent, joist), say what it is in a few plain words the first time, or use the simple word instead. Simple is not childish: keep the creator's energy, rhythm and voice.
+
+DATES ON SCREEN, NOT IN NARRATION (Patch BV): never open lines or sections with a date ("July 9th.", "August 17th."). Dates go on screen; the narration uses plain time words a friend would say: "That first week…", "A week later…", "A month in…", "Then came the mud.", "Two months later…". Use AT MOST ONE real date in the whole script, and only where it carries emotional weight (e.g. the last time someone saw the place). For long stories, group the time into 2–4 chapters instead of a date per scene. Never invent a time word that the story's dates don't support.
 
 THE FORMULA (six beats):
 - OPENING (0–5s): the ANCHOR — a number or timeframe AND who it's for, in one line — then an OPEN LOOP (the creator's own phrase if they wrote one, e.g. "Let me explain."; otherwise "Let me explain.").

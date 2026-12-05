@@ -30,4 +30,10 @@ const ep5 = "The next time Mom walks through that door, it won't be studs. It'll
 const o5 = orderCTA(ep5);
 t('Ep 5 close keeps "It\'ll be a house." next to the door line', /it won't be studs\. It'll be a house\. So whatever you're building\.\. little flaws and all, keep pushing forward\. Next up: primer goes on\.$/.test(o5));
 t('a real tagline still moves after the viewer line', orderCTA("Keep showing up. I can do mine, you can do yours. Next up: bathrooms.") === "I can do mine, you can do yours. Keep showing up. Next up: bathrooms.");
+// 6. Patch BU — invented dates.
+const st = 'June 24th the walls are open. August 20–25 the mud keeps going. August 23 yellow jackets.';
+const bd = { ...beats, turn: 'August 22nd. Still mudding. August 23rd. Yellow jackets.' };
+t('invented date flagged', selfCheck({ hook: '10 days left.', beats: bd }, st + ' only 10 days left').some(x => /not a date in the story/.test(x)));
+const gd = { ...beats, turn: 'August 20th. Still mudding. August 23rd. Yellow jackets. June 24th. Open walls.' };
+t('real dates pass', !selfCheck({ hook: '10 days left.', beats: gd }, st + ' only 10 days left').some(x => /not a date/.test(x)));
 console.log(fail ? '\n' + fail + ' FAILED' : '\nALL PASS'); process.exit(fail ? 1 : 0);

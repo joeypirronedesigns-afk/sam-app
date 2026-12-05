@@ -995,7 +995,7 @@ IF THE MESSAGE STARTS WITH "FOOTAGE PACK", reply with exactly these sections, in
 STORY PLAN
 0. THE 5 LINES (Patch BR) — the whole story in five plain sentences a 5th grader understands:
    SETUP (where we are, who it's for) / DESIRE (what I want) / CONFLICT (what stood in the way) /
-   CHANGE (what I decided or did about it) / RESULT (what's true now and what it means).
+   CHANGE (what I decided or did about it) / RESULT (what's true now and how it FEELS — in the creator's own feeling words; if none, add "(how did it feel?)", never invent one).
    Only from the pack and notebook; write "" for a line the material doesn't support.
 1. ARC — 2-3 sentences: what is at stake, how it turns, the payoff. It must follow the 5 lines.
 2. BEATS — numbered, in story order. Each beat: a short title, then "Uses:" listing the keeper ids and
@@ -1024,6 +1024,7 @@ RULES (both modes)
 - Don't add narration blocks, beats or sections the pack or slot map doesn't call for.
 - Write in the creator's voice (see Voice DNA): first person, plain, short sentences, no hype.
 - PLAIN WORDS (Patch BR): narration a 10-year-old can follow. One idea per sentence, everyday words; explain a trade word in a few plain words the first time.
+- DATES ON SCREEN (Patch BV): never open a section with a date. Put dates in the on-screen side panel; narration uses plain time words ("A week later…", "A month in…"), with at most one real date where it carries emotional weight. Long stories: 2–4 chapters, not a date per scene.
 - Every beat serves one of the 5 lines (Setup, Desire, Conflict, Change, Result). A beat that serves none gets cut.
 - Use each shot id once, unless you call it out as a deliberate callback.
 
